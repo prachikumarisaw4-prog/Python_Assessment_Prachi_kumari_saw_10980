@@ -1,0 +1,74 @@
+
+class Employee:
+    def __init__(self, emp_id, name, department, base_salary):
+        self.emp_id = emp_id
+        self.name = name
+        self.department = department
+        self.base_salary = base_salary
+
+    def calculate_salary(self):
+        return self.base_salary
+
+    def display_info(self):
+        return (f"{self.emp_id:<6}{self.name:<14}{self.department:<12}"
+                f"{self.__class__.__name__:<18}")
+
+
+class FullTimeEmployee(Employee):
+    def __init__(self, emp_id, name, department, base_salary, hra_pct=20, da_pct=10, bonus=0):
+        super().__init__(emp_id, name, department, base_salary)
+        self.hra_pct = hra_pct
+        self.da_pct = da_pct
+        self.bonus = bonus
+
+    def calculate_salary(self):
+        hra = self.base_salary * self.hra_pct / 100
+        da = self.base_salary * self.da_pct / 100
+        return self.base_salary + hra + da + self.bonus
+
+
+class PartTimeEmployee(Employee):
+    def __init__(self, emp_id, name, department, hourly_rate, hours_worked):
+        super().__init__(emp_id, name, department, 0)
+        self.hourly_rate = hourly_rate
+        self.hours_worked = hours_worked
+
+    def calculate_salary(self):
+        return self.hourly_rate * self.hours_worked
+
+
+class Intern(Employee):
+    def __init__(self, emp_id, name, department, stipend, attendance_pct):
+        super().__init__(emp_id, name, department, stipend)
+        self.attendance_pct = attendance_pct
+
+    def calculate_salary(self):
+        return self.base_salary * (self.attendance_pct / 100)
+
+
+def main():
+    staff = [
+        FullTimeEmployee(101, "Dr. Sharma", "Physics", 60000, bonus=5000),
+        FullTimeEmployee(102, "Prof. Rao", "Maths", 75000, 25, 12, 8000),
+        PartTimeEmployee(201, "Anita", "English", 500, 80),
+        PartTimeEmployee(202, "Vikram", "Computer", 650, 65),
+        Intern(301, "Rohan", "Computer", 12000, 90),
+        Intern(302, "Sneha", "Physics", 10000, 75),
+    ]
+
+    print("=" * 62)
+    print("MONTHLY PAYROLL REPORT".center(62))
+    print("=" * 62)
+    print(f"{'ID':<6}{'Name':<14}{'Dept':<12}{'Type':<18}{'Salary':>10}")
+    print("-" * 62)
+    total = 0
+    for emp in staff:  # polymorphism: same call, different behaviour
+        salary = emp.calculate_salary()
+        total += salary
+        print(f"{emp.display_info()}{salary:>10,.2f}")
+    print("-" * 62)
+    print(f"{'TOTAL EXPENDITURE':<50}{total:>12,.2f}")
+
+
+if __name__ == "__main__":
+    main()
