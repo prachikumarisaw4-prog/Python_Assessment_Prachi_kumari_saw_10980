@@ -1,0 +1,54 @@
+
+import numpy as np
+
+np.set_printoptions(precision=2, suppress=True)
+rng = np.random.default_rng(7)
+stores = ["Store A", "Store B", "Store C", "Store D"]
+
+# 1D array of 120 values (daily sales in thousands); a few invalid readings (-1)
+flat = rng.integers(50, 500, size=120).astype(float)
+flat[[5, 37, 88, 101]] = -1
+print("1D array shape:", flat.shape)
+
+matrix = flat.reshape(30, 4)  # 30 days x 4 stores
+print("Matrix shape  :", matrix.shape)
+
+# Replace invalid values with masked column medians
+masked = np.ma.masked_less(matrix, 0)
+col_medians = np.ma.median(masked, axis=0).filled()
+print("Invalid readings found:", int(masked.mask.sum()))
+print("Column medians used   :", col_medians)
+clean = np.where(matrix < 0, col_medians, matrix)  # broadcasting of (4,) over (30, 4)
+
+weekly = clean.reshape(3, 10, 4)  # 3 blocks of 10 days
+print("Weekly view shape:", weekly.shape)
+
+print("\n--- Column-wise (per store) statistics ---")
+print("Sum   :", clean.sum(axis=0))
+print("Mean  :", clean.mean(axis=0))
+print("Std   :", clean.std(axis=0))
+print("Best day (argmax):", clean.argmax(axis=0) + 1)
+
+print("\n--- Row-wise (per day) statistics, first 5 days ---")
+print("Sum   :", clean.sum(axis=1)[:5])
+print("Mean  :", clean.mean(axis=1)[:5])
+print("Best store per day:", [stores[i] for i in clean.argmax(axis=1)[:5]])
+
+print("\n--- Slicing ---")
+print("Block 2 (days 11-20), Store C:", weekly[1, :, 2])
+print("First 3 days, all stores:\n", clean[:3])
+print("Last 5 days, Stores B & C:\n", clean[-5:, 1:3])
+
+threshold = np.percentile(clean, 90)
+outliers = clean[clean > threshold]
+print(f"\n90th percentile threshold: {threshold:.2f}")
+print(f"Outliers above threshold ({outliers.size}):", np.sort(outliers))
+
+print("\n--- Broadcasting ---")
+share = clean / clean.sum(axis=1, keepdims=True) * 100  # (30,4) / (30,1)
+print("Percentage share of stores, first 3 days:\n", share[:3])
+with_tax = clean * 1.18  # scalar broadcast (18% tax)
+print("Day 1 with 18% tax:", with_tax[0])
+normalized = (clean - clean.mean(axis=0)) / clean.std(axis=0)  # (30,4) - (4,)
+print("Z-score normalized, first 3 days:\n", normalized[:3])
+print("Normalized column means ~0:", normalized.mean(axis=0).round(6))
