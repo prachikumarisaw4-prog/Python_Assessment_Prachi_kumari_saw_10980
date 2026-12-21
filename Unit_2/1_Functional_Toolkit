@@ -1,0 +1,123 @@
+
+operations_count = 0  # global variable tracking total operations executed
+
+
+def track():
+    """Uses the global keyword to modify module-level state."""
+    global operations_count
+    operations_count += 1
+
+
+# ---------- (a) Recursion ----------
+def fibonacci(n):
+    track()
+    return n if n < 2 else fibonacci(n - 1) + fibonacci(n - 2)
+
+
+def factorial(n):
+    track()
+    return 1 if n <= 1 else n * factorial(n - 1)
+
+
+def list_sum(lst):
+    track()
+    return 0 if not lst else lst[0] + list_sum(lst[1:])
+
+
+def binary_search(lst, target, low=0, high=None):
+    track()
+    if high is None:
+        high = len(lst) - 1
+    if low > high:
+        return -1
+    mid = (low + high) // 2
+    if lst[mid] == target:
+        return mid
+    if lst[mid] < target:
+        return binary_search(lst, target, mid + 1, high)
+    return binary_search(lst, target, low, mid - 1)
+
+
+# ---------- (b) Arguments & scope ----------
+def greet(name, greeting="Hello", punctuation="!"):
+    track()
+    return f"{greeting}, {name}{punctuation}"
+
+
+def scope_demo():
+    track()
+    local_count = 100  # local variable shadows nothing; exists only here
+    print(f"  Local variable inside function : {local_count}")
+    print(f"  Global operations_count (read) : {operations_count}")
+
+
+def read_numbers(prompt):
+    while True:
+        try:
+            return [float(x) for x in input(prompt).split()]
+        except ValueError:
+            print("  Please enter numbers separated by spaces.")
+
+
+def menu_recursion():
+    try:
+        n = int(input("Enter n (0-25) for Fibonacci/Factorial: "))
+        if not 0 <= n <= 25:
+            raise ValueError
+    except ValueError:
+        print("Invalid n.")
+        return
+    print("Fibonacci series:", [fibonacci(i) for i in range(n + 1)])
+    print(f"Factorial of {n}:", factorial(n))
+    nums = [int(x) for x in read_numbers("Enter integers for list sum/search: ")]
+    print("Recursive sum:", list_sum(nums))
+    ordered = sorted(nums)
+    try:
+        target = int(input("Value to binary-search: "))
+    except ValueError:
+        print("Invalid target.")
+        return
+    idx = binary_search(ordered, target)
+    print(f"Sorted list: {ordered}")
+    print(f"Found at index {idx}" if idx != -1 else "Not found")
+
+
+def menu_arguments():
+    print(greet("Asha"))  # default arguments
+    print(greet("Ravi", "Welcome"))  # positional override
+    print(greet(punctuation="?", name="Meera"))  # keyword arguments
+    scope_demo()
+
+
+def menu_pipeline():
+    data = read_numbers("Enter numbers (some negative): ")
+    track()
+    cleaned = list(filter(lambda x: x >= 0, data))
+    evens = list(filter(lambda x: x % 2 == 0, cleaned))
+    discounted = list(map(lambda x: round(x * 0.90, 2), cleaned))
+    squared = list(map(lambda x: x ** 2, cleaned))
+    print("Original   :", data)
+    print("No negatives:", cleaned)
+    print("Evens only :", evens)
+    print("10% discount:", discounted)
+    print("Squared    :", squared)
+
+
+def main():
+    actions = {"1": menu_recursion, "2": menu_arguments, "3": menu_pipeline}
+    while True:
+        print("\n--- Functional Toolkit ---")
+        print("1. Recursive functions\n2. Arguments & scope\n3. Lambda/map/filter pipeline\n4. Exit")
+        choice = input("Choice: ").strip()
+        if choice == "4":
+            print(f"Total operations executed: {operations_count}")
+            break
+        action = actions.get(choice)
+        if action:
+            action()
+        else:
+            print("Invalid choice.")
+
+
+if __name__ == "__main__":
+    main()
