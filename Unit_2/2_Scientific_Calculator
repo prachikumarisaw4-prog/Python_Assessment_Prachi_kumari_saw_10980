@@ -1,0 +1,92 @@
+
+import math
+
+
+class NegativeSqrtError(Exception):
+    """Raised when the square root of a negative number is requested."""
+
+
+history = []
+stats = {"attempts": 0, "success": 0}
+
+
+def calculate(op, a, b=None):
+    if op == "add":
+        return a + b
+    if op == "sub":
+        return a - b
+    if op == "mul":
+        return a * b
+    if op == "div":
+        return a / b  # may raise ZeroDivisionError
+    if op == "pow":
+        return math.pow(a, b)  # may raise OverflowError
+    if op == "sqrt":
+        if a < 0:
+            raise NegativeSqrtError("Cannot take square root of a negative number.")
+        return math.sqrt(a)
+    if op == "log":
+        return math.log10(a)  # ValueError if a <= 0
+    if op == "sin":
+        return math.sin(math.radians(a))
+    if op == "cos":
+        return math.cos(math.radians(a))
+    if op == "tan":
+        return math.tan(math.radians(a))
+    raise ValueError("Unknown operation")
+
+
+MENU = {
+    "1": ("add", 2, "+"), "2": ("sub", 2, "-"), "3": ("mul", 2, "*"), "4": ("div", 2, "/"),
+    "5": ("pow", 2, "^"), "6": ("sqrt", 1, "sqrt"), "7": ("log", 1, "log10"),
+    "8": ("sin", 1, "sin"), "9": ("cos", 1, "cos"), "10": ("tan", 1, "tan"),
+}
+
+
+def run_operation(choice):
+    op, arity, symbol = MENU[choice]
+    stats["attempts"] += 1
+    try:
+        a = float(input("Enter first number: "))
+        b = float(input("Enter second number: ")) if arity == 2 else None
+        result = calculate(op, a, b)
+    except ValueError as err:
+        print(f"Input/Math error (ValueError): {err}")
+    except ZeroDivisionError:
+        print("Error: division by zero is not allowed.")
+    except OverflowError:
+        print("Error: result is too large to represent.")
+    except NegativeSqrtError as err:
+        print(f"Custom error: {err}")
+    else:
+        stats["success"] += 1
+        expr = f"{a} {symbol} {b}" if arity == 2 else f"{symbol}({a})" + (" [degrees]" if op in ("sin", "cos", "tan") else "")
+        history.append({"expression": expr, "result": result})
+        print(f"Result: {expr} = {result}")
+    finally:
+        print(f"[AUDIT] attempts={stats['attempts']}, successful={stats['success']}, "
+              f"failed={stats['attempts'] - stats['success']}")
+
+
+def main():
+    while True:
+        print("\n--- Scientific Calculator ---")
+        for key, (op, _, sym) in MENU.items():
+            print(f"{key:>2}. {op} ({sym})")
+        print(" 11. Show history\n  0. Exit")
+        choice = input("Choice: ").strip()
+        if choice == "0":
+            break
+        if choice == "11":
+            for i, h in enumerate(history, 1):
+                print(f"{i}. {h['expression']} = {h['result']}")
+            if not history:
+                print("History is empty.")
+        elif choice in MENU:
+            run_operation(choice)
+        else:
+            print("Invalid choice.")
+
+
+if __name__ == "__main__":
+    main()
