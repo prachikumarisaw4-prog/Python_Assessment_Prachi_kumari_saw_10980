@@ -1,0 +1,72 @@
+import os
+
+import numpy as np
+import pandas as pd
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+pd.set_option("display.width", 120)
+pd.set_option("display.max_columns", 20)
+
+rows = [
+    (1001, "2026-01-05", "North", "Electronics", "Laptop", 3, 55000.0),
+    (1002, "2026-01-07", "South", "Electronics", "Phone", 5, 22000.0),
+    (1003, "2026-01-09", "East", "Furniture", "Chair", 10, 3500.0),
+    (1004, "2026-01-12", "West", "Furniture", "Desk", np.nan, 8500.0),
+    (1005, "2026-01-15", "North", "Stationery", "Notebook", 120, 45.0),
+    (1006, "2026-01-18", None, "Electronics", "Tablet", 4, 30000.0),
+    (1007, "2026-01-21", "South", "Stationery", "Pen Pack", 200, 18.0),
+    (1008, "2026-01-24", "East", "Electronics", "Monitor", 6, 12000.0),
+    (1009, "2026-01-27", "West", "Furniture", "Bookshelf", 4, 6500.0),
+    (1010, "2026-02-01", "North", None, "Printer", 2, 9500.0),
+    (1011, "2026-02-04", "South", "Electronics", "Laptop", 2, 55000.0),
+    (1012, "2026-02-08", "East", "Stationery", "Stapler", 80, 120.0),
+    (1013, "2026-02-11", "West", "Electronics", "Phone", 7, np.nan),
+    (1014, "2026-02-14", "North", "Furniture", "Chair", np.nan, 3500.0),
+    (1015, "2026-02-18", "South", "Stationery", "Notebook", 150, 45.0),
+    (1016, "2026-02-22", "East", "Electronics", "Tablet", 3, 30000.0),
+]
+rows += [rows[2], rows[7]]  # 2 intentional duplicate rows
+
+cols = ["Order_ID", "Date", "Region", "Category", "Product", "Units_Sold", "Unit_Price"]
+df = pd.DataFrame(rows, columns=cols)
+df["Date"] = pd.to_datetime(df["Date"])
+
+print("RAW DATA:", df.shape)
+print(df, "\n")
+print("Missing values per column:\n", df.isna().sum(), "\n")
+print("Duplicate rows:", df.duplicated().sum())
+
+# 1. Remove duplicates
+df = df.drop_duplicates().reset_index(drop=True)
+print("After removing duplicates:", df.shape)
+
+# 2. Impute: median for numeric, mode for categorical
+for col in ("Units_Sold", "Unit_Price"):
+    df[col] = df[col].fillna(df[col].median())
+for col in ("Region", "Category"):
+    df[col] = df[col].fillna(df[col].mode()[0])
+print("Missing after imputation:", int(df.isna().sum().sum()), "\n")
+
+# 3. Series arithmetic with index alignment (indexed on Order_ID)
+df = df.set_index("Order_ID")
+df["Total_Sales"] = df["Units_Sold"] * df["Unit_Price"]
+discount = pd.Series({1001: 0.05, 1002: 0.10, 1003: 0.02})  # partial Series
+df["Discount_Rate"] = discount  # aligns on index, others become NaN
+df["Discount_Rate"] = df["Discount_Rate"].fillna(0)
+df["Net_Sales"] = df["Total_Sales"] * (1 - df["Discount_Rate"])
+
+# 4. loc / iloc
+print("loc[1001:1005, ['Region','Total_Sales']]:\n", df.loc[1001:1005, ["Region", "Total_Sales"]], "\n")
+print("iloc[0:3, 0:4]:\n", df.iloc[0:3, 0:4], "\n")
+print("Orders with Total_Sales > 100000:\n", df.loc[df["Total_Sales"] > 100000, ["Region", "Product", "Total_Sales"]], "\n")
+
+# 5. Grouped summaries
+for key in ("Region", "Category"):
+    print(f"Summary by {key}:")
+    print(df.groupby(key)["Total_Sales"].agg(["sum", "mean", "count"]).round(2), "\n")
+
+print("Region x Category total sales:\n", df.pivot_table(values="Total_Sales", index="Region", columns="Category", aggfunc="sum", fill_value=0), "\n")
+print("describe():\n", df[["Units_Sold", "Unit_Price", "Total_Sales"]].describe().round(2))
+
+df.to_csv(os.path.join(BASE, "cleaned_sales.csv"))
+print("\nSaved cleaned_sales.csv")
