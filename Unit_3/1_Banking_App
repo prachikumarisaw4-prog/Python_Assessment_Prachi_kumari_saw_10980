@@ -1,0 +1,148 @@
+
+from datetime import datetime
+
+
+class BankAccount:
+    total_accounts = 0
+    interest_rate = 4.0  # percent per annum (class variable)
+
+    def __init__(self, account_number, holder, opening_balance=0.0):
+        self._account_number = account_number  # protected
+        self.holder = holder
+        self.__balance = 0.0  # private
+        self.history = []
+        BankAccount.total_accounts += 1
+        if opening_balance > 0:
+            self.deposit(opening_balance)
+
+    @property
+    def account_number(self):
+        return self._account_number
+
+    def get_balance(self):
+        return self.__balance
+
+    def _log(self, kind, amount):
+        stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        self.history.append(f"{stamp} | {kind:<14} | {amount:>10.2f} | Balance: {self.__balance:.2f}")
+
+    def deposit(self, amount):
+        if amount <= 0:
+            raise ValueError("Deposit amount must be positive.")
+        self.__balance += amount
+        self._log("DEPOSIT", amount)
+
+    def withdraw(self, amount):
+        if amount <= 0:
+            raise ValueError("Withdrawal amount must be positive.")
+        if amount > self.__balance:  # overdraft protection
+            raise ValueError(f"Insufficient funds. Available balance: {self.__balance:.2f}")
+        self.__balance -= amount
+        self._log("WITHDRAW", amount)
+
+    def transfer(self, other, amount):
+        if other is self:
+            raise ValueError("Cannot transfer to the same account.")
+        self.withdraw(amount)
+        other.deposit(amount)
+        self.history[-1] = self.history[-1].replace("WITHDRAW", "TRANSFER OUT")
+        other.history[-1] = other.history[-1].replace("DEPOSIT", "TRANSFER IN")
+
+    def add_interest(self):
+        interest = self.__balance * BankAccount.interest_rate / 100
+        self.__balance += interest
+        self._log("INTEREST", interest)
+
+    @classmethod
+    def update_interest_rate(cls, new_rate):
+        if new_rate < 0:
+            raise ValueError("Interest rate cannot be negative.")
+        cls.interest_rate = new_rate
+
+    @staticmethod
+    def validate_account_number(number):
+        return number.isdigit() and len(number) == 8
+
+    def __str__(self):
+        return f"[{self._account_number}] {self.holder} - Balance: {self.__balance:.2f}"
+
+
+def get_float(prompt):
+    while True:
+        try:
+            return float(input(prompt))
+        except ValueError:
+            print("  Enter a valid amount.")
+
+
+def find_account(accounts, prompt="Account number: "):
+    number = input(prompt).strip()
+    acc = accounts.get(number)
+    if acc is None:
+        print("  Account not found.")
+    return acc
+
+
+def main():
+    accounts = {}
+    while True:
+        print("\n--- Banking Menu ---")
+        print("1.Create account 2.Deposit 3.Withdraw 4.Transfer 5.Show details/history")
+        print("6.Add interest 7.Update interest rate 8.List accounts 9.Exit")
+        choice = input("Choice: ").strip()
+        try:
+            if choice == "1":
+                number = input("New 8-digit account number: ").strip()
+                if not BankAccount.validate_account_number(number):
+                    print("  Invalid account number (must be exactly 8 digits).")
+                elif number in accounts:
+                    print("  Account already exists.")
+                else:
+                    holder = input("Holder name: ").strip()
+                    opening = get_float("Opening balance: ")
+                    accounts[number] = BankAccount(number, holder, opening)
+                    print("  Account created.")
+            elif choice == "2":
+                acc = find_account(accounts)
+                if acc:
+                    acc.deposit(get_float("Amount: "))
+                    print("  Deposited.", acc)
+            elif choice == "3":
+                acc = find_account(accounts)
+                if acc:
+                    acc.withdraw(get_float("Amount: "))
+                    print("  Withdrawn.", acc)
+            elif choice == "4":
+                src = find_account(accounts, "From account: ")
+                dst = find_account(accounts, "To account: ") if src else None
+                if src and dst:
+                    src.transfer(dst, get_float("Amount: "))
+                    print("  Transfer complete.\n  ", src, "\n  ", dst)
+            elif choice == "5":
+                acc = find_account(accounts)
+                if acc:
+                    print(acc)
+                    print("\n".join(acc.history) or "No transactions.")
+            elif choice == "6":
+                acc = find_account(accounts)
+                if acc:
+                    acc.add_interest()
+                    print(f"  Interest at {BankAccount.interest_rate}% added.", acc)
+            elif choice == "7":
+                BankAccount.update_interest_rate(get_float("New rate (%): "))
+                print(f"  Interest rate is now {BankAccount.interest_rate}%.")
+            elif choice == "8":
+                print(f"Total accounts: {BankAccount.total_accounts}")
+                for acc in accounts.values():
+                    print(" ", acc)
+            elif choice == "9":
+                print("Goodbye!")
+                break
+            else:
+                print("Invalid choice.")
+        except ValueError as err:
+            print(f"  Error: {err}")
+
+
+if __name__ == "__main__":
+    main()
